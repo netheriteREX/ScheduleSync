@@ -1,0 +1,6 @@
+flask
+flask-session
+google-auth-oauthlib
+google-api-python-client
+python-dotenv
+gunicorn

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Home — Conflict Tracker{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto space-y-8">
+
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900">Schedule Conflict Tracker</h1>
+    <p class="mt-2 text-sm text-gray-500">
+      Each person opens this page on their own device and clicks
+      <strong>"Add their Google Calendar"</strong> to authorize read-only access.
+      Once two or more people have connected, view the conflict dashboard.
+    </p>
+  </div>
+
+  <!-- Add person form -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-800 mb-4">Add a person</h2>
+    <form action="/auth/login" method="GET" class="flex gap-3 items-end">
+      <div class="flex-1">
+        <label for="name" class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+        <input
+          type="text"
+          id="name"
+          name="name"
+          required
+          placeholder="e.g. Alice"
+          class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm
+                 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+        />
+      </div>
+      <button
+        type="submit"
+        class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white
+               hover:bg-indigo-700 transition-colors whitespace-nowrap">
+        Add their Google Calendar
+      </button>
+    </form>
+  </div>
+
+  <!-- People list -->
+  {% if people %}
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-800 mb-3">
+      Connected ({{ people | length }})
+    </h2>
+    <ul id="people-list" class="divide-y divide-gray-100">
+      {% for person in people %}
+      <li id="row-{{ loop.index }}" data-name="{{ person }}"
+          class="flex items-center justify-between py-2">
+        <span class="text-sm text-gray-800 font-medium">{{ person }}</span>
+        <button
+          onclick="removePerson('{{ person }}', 'row-{{ loop.index }}')"
+          class="text-xs text-red-500 hover:text-red-700 font-medium transition-colors">
+          Remove
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <!-- Failed users warning -->
+  {% if failed_users %}
+  <div class="rounded-md bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800">
+    <strong>Warning:</strong> Could not refresh tokens for:
+    {{ failed_users | join(", ") }}.
+    Please remove and re-add them.
+  </div>
+  {% endif %}
+
+  <!-- View conflicts button -->
+  <div>
+    {% set enough = people | length >= 2 %}
+    <a href="/dashboard"
+       class="inline-flex items-center gap-2 rounded-md px-5 py-2.5 text-sm font-semibold
+              transition-colors
+              {% if enough %}bg-indigo-600 text-white hover:bg-indigo-700
+              {% else %}bg-gray-200 text-gray-400 pointer-events-none cursor-not-allowed{% endif %}">
+      View conflicts &rarr;
+    </a>
+    {% if not enough %}
+    <p class="mt-2 text-xs text-gray-400">Add at least 2 people to enable this button.</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+async function removePerson(name, rowId) {
+  const res = await fetch(`/auth/remove/${encodeURIComponent(name)}`, { method: "POST" });
+  if (res.ok) {
+    const row = document.getElementById(rowId);
+    if (row) row.remove();
+  }
+}
+</script>
+{% endblock %}

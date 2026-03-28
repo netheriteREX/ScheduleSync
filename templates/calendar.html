@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Calendar — Conflict Tracker{% endblock %}
+{% block body_attrs %}data-poll="calendar"{% endblock %}
+
+{% block content %}
+
+{% if not people %}
+{# ---- Empty state ---- #}
+<div class="flex flex-col items-center justify-center py-20 text-center">
+  <p class="text-gray-500 text-lg mb-2">No calendars connected yet.</p>
+  <p class="text-gray-400 text-sm">
+    <a href="/" class="text-indigo-600 hover:underline font-medium">Add people on the home page</a>
+    to see their calendars here.
+  </p>
+</div>
+
+{% else %}
+
+{# ---- Failed user warnings ---- #}
+{% if failed_users %}
+<div class="rounded-md bg-yellow-50 border border-yellow-200 px-4 py-3 text-sm text-yellow-800 mb-4">
+  <strong>Warning:</strong> Could not load calendar for:
+  {{ failed_users | join(", ") }}. Token may have expired — remove and re-add from the Home page.
+</div>
+{% endif %}
+
+{# ---- Legend + week navigation ---- #}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+
+  {# Legend chips #}
+  <div class="flex flex-wrap items-center gap-2">
+    {% for name in people %}
+    {% set c = people_colors[name] %}
+    <span class="inline-flex items-center rounded-full bg-{{ c }}-100 border border-{{ c }}-300 text-{{ c }}-800 px-2.5 py-0.5 text-xs font-semibold">
+      {{ name }}
+    </span>
+    {% endfor %}
+    <span class="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-300 text-red-700 px-2.5 py-0.5 text-xs font-semibold">
+      &#9632; Conflict
+    </span>
+    <span class="inline-flex items-center gap-1 rounded-full bg-gray-100 border border-gray-200 text-gray-400 px-2.5 py-0.5 text-xs font-semibold">
+      &#9632; Ignored
+    </span>
+  </div>
+
+  {# Week navigation #}
+  <div class="flex items-center gap-3">
+    <a href="/calendar?offset={{ offset - 1 }}"
+       class="rounded-md bg-white border border-gray-300 px-3 py-1 text-sm font-medium
+              text-gray-700 hover:bg-gray-50 transition-colors shadow-sm">
+      &larr; Prev
+    </a>
+    <span class="text-sm font-semibold text-gray-700">
+      {{ week_days_display[0].label_date }} &ndash; {{ week_days_display[6].label_date }}
+    </span>
+    <a href="/calendar?offset={{ offset + 1 }}"
+       class="rounded-md bg-white border border-gray-300 px-3 py-1 text-sm font-medium
+              text-gray-700 hover:bg-gray-50 transition-colors shadow-sm">
+      Next &rarr;
+    </a>
+  </div>
+
+</div>
+
+{# ---- Calendar grid ---- #}
+<div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+  <div style="min-width: 750px;">
+
+    {# Day header row #}
+    <div class="flex border-b border-gray-200">
+      <div class="w-16 flex-shrink-0 border-r border-gray-100 py-3"></div>
+      {% for wd in week_days_display %}
+      <div class="flex-1 py-3 text-center border-r border-gray-100 last:border-r-0
+                  {% if wd.is_today %}bg-indigo-50{% endif %}">
+        <div class="text-xs font-semibold text-gray-400 uppercase tracking-wide">{{ wd.label_day }}</div>
+        <div class="text-sm font-bold {% if wd.is_today %}text-indigo-600{% else %}text-gray-800{% endif %}">
+          {{ wd.label_date }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {# Scrollable grid body — 840px tall (1 px = 1 minute, 7 AM–9 PM) #}
+    <div class="overflow-y-auto" style="max-height: 560px;">
+      <div class="flex" style="height: 840px;">
+
+        {# Time labels column #}
+        <div class="w-16 flex-shrink-0 border-r border-gray-200 bg-white relative" style="height: 840px;">
+          {% for tl in time_labels %}
+          <div style="position: absolute; top: {{ tl.top_px }}px; right: 6px; transform: translateY(-50%);"
+               class="leading-none select-none">
+            <span class="text-xs {% if tl.is_hour %}text-gray-500 font-medium{% else %}text-gray-300{% endif %}">
+              {{ tl.label }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+
+        {# Day columns #}
+        {% for wd in week_days_display %}
+        <div class="flex-1 relative border-r border-gray-100 last:border-r-0
+                    {% if wd.is_today %}bg-indigo-50{% else %}bg-white{% endif %}"
+             style="height: 840px;">
+
+          {# Horizontal grid lines #}
+          {% for tl in time_labels %}
+          <div style="position: absolute; top: {{ tl.top_px }}px; left: 0; right: 0; height: 1px;"
+               class="{% if tl.is_hour %}bg-gray-200{% else %}bg-gray-100{% endif %}"></div>
+          {% endfor %}
+
+          {# Event pills #}
+          {% for event in events_by_day.get(wd.date, []) %}
+          <div
+            data-event-id="{{ event.id }}"
+            data-title-val="{{ event.title }}"
+            data-ignored="{{ 'true' if event.ignored else 'false' }}"
+            data-color="{{ event.color }}"
+            style="position: absolute;
+                   top: {{ event.top_px }}px;
+                   height: {{ event.height_px }}px;
+                   left: calc({{ event.left_pct }}% + 2px);
+                   width: calc({{ event.width_pct }}% - 4px);
+                   {% if event.is_conflict %}border-left: 3px solid rgb(239, 68, 68);{% endif %}
+                   {% if event.ignored %}opacity: 0.45;{% endif %}"
+            class="rounded overflow-hidden text-xs leading-tight group relative cursor-default
+                   {% if event.ignored %}bg-gray-100 border border-gray-200 text-gray-400
+                   {% else %}bg-{{ event.color }}-100 border border-{{ event.color }}-300 text-{{ event.color }}-800{% endif %}
+                   p-1"
+            {% if event.tooltip and not event.ignored %}title="{{ event.tooltip }}"{% endif %}
+          >
+            {% if event.clipped_top %}
+            <div class="absolute top-0 left-0 right-0"
+                 style="height:4px;background:linear-gradient(to bottom,rgba(107,114,128,.5),transparent);"></div>
+            {% endif %}
+
+            <div class="font-bold truncate pr-4" data-role="user-name">{{ event.user_name }}</div>
+            <div class="truncate pr-4 {% if event.ignored %}line-through{% endif %}"
+                 data-role="title">{{ event.title }}</div>
+            <div data-role="ignored-label"
+                 class="text-xs truncate opacity-60"
+                 {% if not event.ignored %}style="display:none;"{% endif %}>ignored</div>
+
+            {% if event.clipped_bottom %}
+            <div class="absolute bottom-0 left-0 right-0"
+                 style="height:4px;background:linear-gradient(to top,rgba(107,114,128,.5),transparent);"></div>
+            {% endif %}
+
+            {# Per-event options button — visible on hover #}
+            <button
+              onclick="toggleEventMenu(event, this)"
+              class="absolute top-0.5 right-0.5 opacity-0 group-hover:opacity-70
+                     hover:opacity-100 transition-opacity text-xs leading-none
+                     px-0.5 py-0.5 rounded hover:bg-black/10"
+              title="Options"
+            >&#8942;</button>
+          </div>
+          {% endfor %}
+
+        </div>
+        {% endfor %}
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}

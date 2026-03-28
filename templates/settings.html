@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Settings — Conflict Tracker{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto space-y-8">
+
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900">Settings</h1>
+    <p class="mt-1 text-sm text-gray-500">Configure how the Conflict Tracker interprets your calendars.</p>
+  </div>
+
+  <!-- Ignore keywords -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4">
+    <div>
+      <h2 class="text-base font-semibold text-gray-800">Ignore keywords</h2>
+      <p class="mt-1 text-sm text-gray-500">
+        Any event whose title contains one of these words will be hidden from conflict detection.
+        You can also add a keyword directly to an event's title in Google Calendar and this app
+        will recognize it automatically.
+      </p>
+    </div>
+
+    <!-- Keyword pills -->
+    {% if keywords %}
+    <ul class="flex flex-wrap gap-2">
+      {% for kw in keywords %}
+      <li class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 border border-gray-200
+                 text-gray-700 px-3 py-1 text-sm font-medium">
+        {{ kw }}
+        <form action="/settings/remove" method="POST" class="inline">
+          <input type="hidden" name="keyword" value="{{ kw }}">
+          <button type="submit"
+                  class="text-gray-400 hover:text-red-500 transition-colors leading-none font-bold"
+                  title="Remove keyword">
+            &times;
+          </button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-gray-400 italic">No keywords added yet.</p>
+    {% endif %}
+
+    <!-- Add keyword form -->
+    <form action="/settings" method="POST" class="flex gap-3 items-end">
+      <div class="flex-1">
+        <label for="keyword" class="block text-sm font-medium text-gray-700 mb-1">Add a keyword</label>
+        <input
+          type="text"
+          id="keyword"
+          name="keyword"
+          placeholder="e.g. lunch, gym, optional"
+          class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm
+                 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+        />
+      </div>
+      <button
+        type="submit"
+        class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white
+               hover:bg-indigo-700 transition-colors whitespace-nowrap">
+        Add keyword
+      </button>
+    </form>
+  </div>
+
+  <!-- How it works callout -->
+  <div class="rounded-xl bg-blue-50 border border-blue-200 px-5 py-4 space-y-2">
+    <h3 class="text-sm font-semibold text-blue-800">Three ways to mark an event as unimportant</h3>
+    <ol class="list-decimal list-inside text-sm text-blue-700 space-y-1.5 pl-1">
+      <li>
+        <strong>Add a keyword here</strong> — any event whose title contains that word is
+        automatically ignored across everyone's calendars.
+      </li>
+      <li>
+        <strong>Click &ldquo;Mark as unimportant&rdquo;</strong> on any event pill in the
+        Calendar view — the app extracts a keyword from the title and adds it for you.
+      </li>
+      <li>
+        <strong>Edit the event directly in Google Calendar</strong> — for example, rename
+        &ldquo;Gym&rdquo; to &ldquo;Gym [skip]&rdquo; if <code>[skip]</code> is a keyword.
+        The app detects it on the next refresh.
+      </li>
+    </ol>
+  </div>
+
+  <!-- Persistence note -->
+  <p class="text-xs text-gray-400">
+    Keywords are stored in your browser session and will persist across page reloads, but reset
+    if the server restarts or the session expires. For permanent storage, a database (e.g. SQLite
+    via Flask-SQLAlchemy) would be the next step.
+  </p>
+
+</div>
+{% endblock %}
